@@ -119,7 +119,7 @@
      * Repo ini PUBLIK dan memang aman: tidak ada data, password, atau kunci di sini.
      * Semua data tersimpan di Spreadsheet milik akun Google instansi & dibuka hanya lewat login.
      * ======================================================================= */
-    const GAS_URL = "https://script.google.com/macros/s/AKfycbypScsQMW3Zy6zEpfUCi17ecklGovuamyv2IkMsZqpKlgHUo2qYrxNEQXywcnReX29X/exec";
+    const GAS_URL = "https://script.google.com/macros/s/GANTI_DENGAN_ID_DEPLOYMENT/exec";
     // Warna utama bingkai (layar pembuka & penampil). Samakan dengan warna portal unit ini.
     // Dinkes #1f3a24 · puskesmas #155e63 · Labkesda #3b3f8f. Ubah juga theme_color & background_color di manifest.json.
     const WARNA = "#1f3a24";
@@ -216,6 +216,12 @@
       const dariApp = e.source && (() => { try { let w = e.source; for (let i = 0; i < 4 && w; i++) { if (w === app.contentWindow) return true; w = w.parent; } } catch (x) {} return false; })();
       if (dariApp && d.aksi === "ingat" && /^[\w-]{30,100}$/.test(d.token || "")) { try { localStorage.setItem(kunci, d.token); } catch (x) {} }
       if (dariApp && d.aksi === "lupa") { try { localStorage.removeItem(kunci); } catch (x) {} }
+      // Daftar kode singkat app (app.html#kode). Hanya dari portal di bingkai ini, hanya alamat Apps Script.
+      if (dariApp && d.aksi === "appmap" && d.peta && typeof d.peta === "object") {
+        const bersih = {}; Object.keys(d.peta).slice(0, 300).forEach(k => { const a = d.peta[k] || {};
+          if (/^[a-z0-9][a-z0-9-]{1,29}$/.test(k) && /^[\w-]{20,120}$/.test(a.s || "") && (!a.d || /^[\w.-]{3,80}$/.test(a.d))) bersih[k] = { s: a.s, d: a.d || "", n: String(a.n || "").slice(0, 60) }; });
+        try { localStorage.setItem("eportal-apps", JSON.stringify(bersih)); } catch (x) {}
+      }
       if (dariApp && d.aksi === "minta") { let t = null; try { t = localStorage.getItem(kunci); } catch (x) {} e.source.postMessage({ portal: 1, aksi: "token", kode: d.kode, token: t }, e.origin); }
       if (d.aksi === "buka" && /^https:\/\//.test(d.url)) bukaViewer(d.url, d.asli, d.judul, typeof d.izin === "string" ? d.izin.slice(0, 60) : "");
       if (d.aksi === "muatUlang") { app.classList.remove("siap"); splash.classList.remove("hilang"); app.src = "about:blank"; setTimeout(muat, 60); }

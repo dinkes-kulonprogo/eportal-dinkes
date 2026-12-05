@@ -34,18 +34,34 @@
 <body>
   <div class="muat" id="muat"><div class="cincin" id="cincin"></div><b id="judul">Membuka aplikasi…</b><small id="ket">Sebentar, aplikasi sedang dimuat.</small>
     <a id="langsung" hidden target="_top" rel="noopener">Buka langsung</a></div>
-  <iframe id="app" title="Aplikasi" allow="camera *; microphone *; geolocation *; clipboard-write *; fullscreen *; web-share *; display-capture *; autoplay *" allowfullscreen referrerpolicy="no-referrer"></iframe>
+  <iframe id="app" title="Aplikasi" allow="camera *; microphone *; geolocation *; clipboard-write *; fullscreen *; web-share *; display-capture *; autoplay *; local-network *; loopback-network *; local-network-access *" referrerpolicy="no-referrer"></iframe>
   <script>
     (function () {
       var p = new URLSearchParams(location.hash.slice(1)), s = p.get("s") || "", d = p.get("d") || "", n = (p.get("n") || "").slice(0, 60), q = p.get("q") || "";
+      /* Alamat pendek: app.html#peminjaman (kode dari Admin > Aplikasi). Daftar kode disimpan portal di perangkat ini. */
+      var kode = "", h0 = location.hash.slice(1).split("&")[0];
+      try { h0 = decodeURIComponent(h0).toLowerCase(); } catch (e) { h0 = ""; }
+      if (!s && /^[a-z0-9][a-z0-9-]{1,29}$/.test(h0)) {
+        kode = h0; var peta = {}; try { peta = JSON.parse(localStorage.getItem("eportal-apps") || "{}") || {}; } catch (e) {}
+        var a = peta[kode];
+        if (a && a.s) { s = a.s; d = a.d || ""; if (!n) n = a.n || ""; }
+        else {
+          document.getElementById("cincin").hidden = true; document.getElementById("judul").textContent = "Aplikasi “" + kode + "” belum dikenal di perangkat ini";
+          document.getElementById("ket").textContent = "Buka e-Portal sekali dulu (masuk dengan akun Anda), lalu buka lagi link ini.";
+          var l = document.getElementById("langsung"); l.textContent = "Buka e-Portal"; l.href = "./"; l.hidden = false; return;
+        }
+      }
+      /* Tiket SSO juga diterima dari ?sso= di depan # (bila Link aplikasi di portal berisi alamat app.html ini, portal menaruh tiket di sana). */
+      var cari = new URLSearchParams(location.search), t = cari.get("sso") || "";
+      if (t && /^[\w.-]{20,2000}$/.test(t) && !/(^|&)sso=/.test(q)) q = (q ? q + "&" : "") + "sso=" + t;
       var judul = document.getElementById("judul"), ket = document.getElementById("ket"), langsung = document.getElementById("langsung"), app = document.getElementById("app");
       if (!/^[\w-]{20,120}$/.test(s) || (d && !/^[\w.-]{3,80}$/.test(d)) || /[#\s<>"']/.test(q)) {
         document.getElementById("cincin").hidden = true; judul.textContent = "Alamat aplikasi tidak valid"; ket.textContent = "Buka aplikasi dari menu Aplikasi di e-Portal."; return;
       }
       if (n) { document.title = n + " · e-Portal Digital"; judul.textContent = "Membuka " + n + "…"; app.title = n; }
-      var url = "https://script.google.com/" + (d ? "a/" + d + "/" : "") + "macros/s/" + s + "/exec" + (q ? "?" + q : "");
+      var url = "https://script.google.com/" + (d ? "a/macros/" + d + "/s/" : "macros/s/") + s + "/exec" + (q ? "?" + q : "");
       /* Tiket masuk (sso) hanya sekali pakai: hapus dari alamat agar tidak tersimpan di riwayat / bookmark. */
-      if (q) { try { var b = new URLSearchParams(); b.set("s", s); if (d) b.set("d", d); if (n) b.set("n", n); history.replaceState(null, "", "#" + b.toString()); } catch (e) {} }
+      if (q) { try { var b = new URLSearchParams(); b.set("s", s); if (d) b.set("d", d); if (n) b.set("n", n); history.replaceState(null, "", location.pathname + "#" + (kode || b.toString())); } catch (e) {} }
       langsung.href = url.replace(/[?&]sso=[^&]*/, "").replace(/\?$/, "");
       app.addEventListener("load", function () { app.classList.add("siap"); setTimeout(function () { document.getElementById("muat").classList.add("hilang"); }, 200); });
       setTimeout(function () { if (!app.classList.contains("siap")) { ket.textContent = "Belum terbuka? Periksa koneksi, atau buka langsung."; langsung.hidden = false; } }, 12000);

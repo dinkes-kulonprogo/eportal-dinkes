@@ -175,12 +175,12 @@
       vFrame = document.createElement("iframe");
       // Izin kamera, mikrofon, lokasi, dll. diteruskan ke sub-aplikasi (browser tetap menanyakan ke pengguna).
       vFrame.title = "Sub-aplikasi"; vFrame.allow = "camera *; microphone *; geolocation *; clipboard-write *; fullscreen *; web-share *; display-capture *; autoplay *; local-network *; loopback-network *; local-network-access *"; vFrame.allowFullscreen = true;
-      vFrame.addEventListener("load", () => { vProg.hidden = true; vUlang.classList.remove("putar"); setTimeout(() => vLoad.hidden = true, 200); });
+      vFrame.addEventListener("load", () => { vSiap = true; if (!vIzin) { clearTimeout(hintT); vHint.hidden = true; } vProg.hidden = true; vUlang.classList.remove("putar"); setTimeout(() => vLoad.hidden = true, 200); });
       vLoad.hidden = false;
       vFrame.src = url; vWrap.prepend(vFrame);
     }
     /* v53: "Buka di browser" untuk app ber-SSO meminta tiket masuk baru ke portal, lalu membuka app.html#kode di tab baru. */
-    let vSso = "", portalWin = null;
+    let vSso = "", portalWin = null, vSiap = false, vIzin = "";
     function bukaLuar(e) {
       if (!vSso || !portalWin) return;
       e.preventDefault();
@@ -205,7 +205,9 @@
       document.getElementById("vHintTeks").textContent = izin
         ? "Aplikasi ini memakai " + izin + ". Saat diminta, pilih Izinkan. Bila tidak muncul atau gagal, ketuk"
         : "Halaman kosong atau minta login terus? Ketuk";
-      hintT = setTimeout(() => { vHint.hidden = false; hintT = setTimeout(() => vHint.hidden = true, izin ? 12000 : 7000); }, izin ? 1200 : 2500);
+      /* v63: petunjuk "Buka di browser" hanya muncul bila app belum termuat setelah 12 detik (atau untuk app yang butuh izin perangkat). */
+      vSiap = false; vIzin = izin || "";
+      hintT = setTimeout(() => { if (!izin && vSiap) return; vHint.hidden = false; hintT = setTimeout(() => vHint.hidden = true, izin ? 10000 : 8000); }, izin ? 1500 : 12000);
       viewer.hidden = false; vProg.hidden = false; pasangFrame(url);
       if (!history.state || !history.state.viewer) history.pushState({ viewer: 1 }, "");
     }

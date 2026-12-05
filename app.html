@@ -41,10 +41,12 @@
       /* Alamat pendek: app.html#peminjaman (kode dari Admin > Aplikasi). Daftar kode disimpan portal di perangkat ini. */
       var kode = "", h0 = location.hash.slice(1).split("&")[0];
       try { h0 = decodeURIComponent(h0).toLowerCase(); } catch (e) { h0 = ""; }
-      if (!s && /^[a-z0-9][a-z0-9-]{1,29}$/.test(h0)) {
+      if (/^[a-z0-9][a-z0-9-]{1,29}$/.test(h0) && !/=/.test(h0)) {
         kode = h0; var peta = {}; try { peta = JSON.parse(localStorage.getItem("eportal-apps") || "{}") || {}; } catch (e) {}
         var a = peta[kode];
-        if (a && a.s) { s = a.s; d = a.d || ""; if (!n) n = a.n || ""; }
+        /* Dibuka dari portal: ID ikut di alamat (#kode&s=ID). Simpan ke daftar perangkat ini agar link pendek berikutnya langsung jalan. */
+        if (/^[\w-]{20,120}$/.test(s)) { if (!n && a && a.n) n = a.n; if (!a || a.s !== s) { peta[kode] = { s: s, d: d, n: n || (a && a.n) || "" }; try { localStorage.setItem("eportal-apps", JSON.stringify(peta)); } catch (e) {} } }
+        else if (a && a.s) { s = a.s; d = a.d || ""; if (!n) n = a.n || ""; }
         else {
           document.getElementById("cincin").hidden = true; document.getElementById("judul").textContent = "Aplikasi “" + kode + "” belum dikenal di perangkat ini";
           document.getElementById("ket").textContent = "Buka e-Portal sekali dulu (masuk dengan akun Anda), lalu buka lagi link ini.";
@@ -61,7 +63,7 @@
       if (n) { document.title = n + " · e-Portal Digital"; judul.textContent = "Membuka " + n + "…"; app.title = n; }
       var url = "https://script.google.com/" + (d ? "a/macros/" + d + "/s/" : "macros/s/") + s + "/exec" + (q ? "?" + q : "");
       /* Tiket masuk (sso) hanya sekali pakai: hapus dari alamat agar tidak tersimpan di riwayat / bookmark. */
-      if (q) { try { var b = new URLSearchParams(); b.set("s", s); if (d) b.set("d", d); if (n) b.set("n", n); history.replaceState(null, "", location.pathname + "#" + (kode || b.toString())); } catch (e) {} }
+      if (q || (kode && p.get("s"))) { try { var b = new URLSearchParams(); b.set("s", s); if (d) b.set("d", d); if (n) b.set("n", n); history.replaceState(null, "", location.pathname + "#" + (kode || b.toString())); } catch (e) {} }
       langsung.href = url.replace(/[?&]sso=[^&]*/, "").replace(/\?$/, "");
       app.addEventListener("load", function () { app.classList.add("siap"); setTimeout(function () { document.getElementById("muat").classList.add("hilang"); }, 200); });
       setTimeout(function () { if (!app.classList.contains("siap")) { ket.textContent = "Belum terbuka? Periksa koneksi, atau buka langsung."; langsung.hidden = false; } }, 12000);

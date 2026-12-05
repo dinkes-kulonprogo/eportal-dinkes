@@ -112,6 +112,7 @@
   </div>
   <div class="pasang" id="pasang" hidden>Pasang e-Portal di perangkat ini? <button class="ya" id="pYa">Pasang</button><button class="tidak" id="pTidak">Nanti</button></div>
 
+  <script src="konfig.js"></script>
   <script>
     /* ================== PENGATURAN (ubah bagian ini saja) ==================
      * GAS_URL : URL Web App dari Apps Script (Deploy > Web app), berakhiran /exec.
@@ -119,7 +120,8 @@
      * Repo ini PUBLIK dan memang aman: tidak ada data, password, atau kunci di sini.
      * Semua data tersimpan di Spreadsheet milik akun Google instansi & dibuka hanya lewat login.
      * ======================================================================= */
-    const GAS_URL = "https://script.google.com/macros/s/AKfycbypScsQMW3Zy6zEpfUCi17ecklGovuamyv2IkMsZqpKlgHUo2qYrxNEQXywcnReX29X/exec";
+    // Sejak v53 GAS_URL sebaiknya ditulis di file konfig.js (satu baris), agar index.html bisa diganti tanpa diedit lagi.
+    const GAS_URL = (window.EPORTAL_KONFIG && window.EPORTAL_KONFIG.GAS_URL) || "https://script.google.com/macros/s/GANTI_DENGAN_ID_DEPLOYMENT/exec";
     // Warna utama bingkai (layar pembuka & penampil). Samakan dengan warna portal unit ini.
     // Dinkes #1f3a24 · puskesmas #155e63 · Labkesda #3b3f8f. Ubah juga theme_color & background_color di manifest.json.
     const WARNA = "#1f3a24";
@@ -177,8 +179,24 @@
       vLoad.hidden = false;
       vFrame.src = url; vWrap.prepend(vFrame);
     }
-    function bukaViewer(url, asli, judul, izin) {
-      vUrl = url;
+    /* v53: "Buka di browser" untuk app ber-SSO meminta tiket masuk baru ke portal, lalu membuka app.html#kode di tab baru. */
+    let vSso = "", portalWin = null;
+    function bukaLuar(e) {
+      if (!vSso || !portalWin) return;
+      e.preventDefault();
+      const href = e.currentTarget.href, w = window.open("", "_blank"), rid = String(Date.now());
+      let beres = false;
+      const terima = ev => { const d = ev.data; if (!d || !d.portal || d.aksi !== "tiketLuar" || d.rid !== rid || !ASAL_OK(ev.origin)) return; beres = true; removeEventListener("message", terima);
+        const u = String(d.url || ""); const ok = u.indexOf(location.origin + "/") === 0 || /^https:\/\/script\.google\.com\//.test(u);
+        if (w) { try { w.opener = null; w.location.href = ok ? u : href; } catch (x) { window.open(ok ? u : href, "_blank", "noopener"); } } };
+      addEventListener("message", terima);
+      portalWin.postMessage({ portal: 1, aksi: "tiketLuar", sso: vSso, rid: rid }, "*");
+      setTimeout(() => { if (!beres) { removeEventListener("message", terima); if (w) { try { w.location.href = href; } catch (x) {} } } }, 8000);
+    }
+    document.getElementById("vLuar").addEventListener("click", bukaLuar);
+    document.getElementById("vHintLuar").addEventListener("click", bukaLuar);
+    function bukaViewer(url, asli, judul, izin, sso) {
+      vUrl = url; vSso = /^[\w-]{1,60}$/.test(sso || "") ? sso : "";
       document.getElementById("vJudul").textContent = judul || "Aplikasi";
       document.getElementById("vLoadJudul").textContent = "Membuka " + (judul || "aplikasi") + "…";
       document.getElementById("vLuar").href = asli || url;
@@ -223,7 +241,8 @@
         try { localStorage.setItem("eportal-apps", JSON.stringify(bersih)); } catch (x) {}
       }
       if (dariApp && d.aksi === "minta") { let t = null; try { t = localStorage.getItem(kunci); } catch (x) {} e.source.postMessage({ portal: 1, aksi: "token", kode: d.kode, token: t }, e.origin); }
-      if (d.aksi === "buka" && /^https:\/\//.test(d.url)) bukaViewer(d.url, d.asli, d.judul, typeof d.izin === "string" ? d.izin.slice(0, 60) : "");
+      if (dariApp && e.source) portalWin = e.source;
+      if (d.aksi === "buka" && /^https:\/\//.test(d.url)) bukaViewer(d.url, /^https:\/\//.test(d.asli || "") ? d.asli : d.url, d.judul, typeof d.izin === "string" ? d.izin.slice(0, 60) : "", d.sso);
       if (d.aksi === "muatUlang") { app.classList.remove("siap"); splash.classList.remove("hilang"); app.src = "about:blank"; setTimeout(muat, 60); }
     });
 

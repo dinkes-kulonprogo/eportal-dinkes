@@ -50,6 +50,12 @@
     .pasang button{border:0;border-radius:999px;padding:7px 12px;font:inherit;font-weight:700;cursor:pointer}
     .pasang .ya{background:var(--accent);color:#fff}.pasang .tidak{background:transparent;color:#cfd8d1}
     [hidden]{display:none!important}
+    .macet{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;width:min(30rem,calc(100% - 24px));box-sizing:border-box;
+      display:grid;gap:8px;padding:16px 18px;border-radius:18px;background:#fff;color:#122016;font-size:.88rem;line-height:1.45;box-shadow:0 14px 40px rgba(0,0,0,.28)}
+    .macet b{font-size:.95rem}.macet span b{font-size:inherit}
+    .macet div{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+    .macet button,.macet a{border:0;border-radius:999px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer;background:var(--brand);color:#fff;text-decoration:none}
+    .macet .tipis{background:#eef2ee;color:#122016}
     /* penampil sub-aplikasi */
     .viewer{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;background:#f2f5f1;animation:masuk .28s cubic-bezier(.2,.8,.2,1)}
     @keyframes masuk{from{transform:translateX(30%);opacity:0}to{transform:none;opacity:1}}
@@ -81,7 +87,12 @@
     <div class="bar" id="spin"><i></i></div>
     <button id="ulang" hidden>Coba lagi</button>
   </div>
-  <iframe id="app" title="e-Portal Digital" allow="camera *; microphone *; geolocation *; clipboard-write *; fullscreen *; web-share *; display-capture *; autoplay *" allowfullscreen referrerpolicy="no-referrer"></iframe>
+  <iframe id="app" title="e-Portal Digital" allow="camera *; microphone *; geolocation *; clipboard-write *; fullscreen *; web-share *; display-capture *; autoplay *; local-network *; loopback-network *; local-network-access *" referrerpolicy="no-referrer"></iframe>
+  <div class="macet" id="macet" hidden>
+    <b>Portal belum terbuka?</b>
+    <span>Jaringan kantor atau Chrome mungkin memblokir koneksi ke Google Apps Script. Di Chrome PC: klik ikon di kiri alamat › <b>Setelan situs</b> › <b>Jaringan lokal</b> (Local network) › <b>Izinkan</b>, lalu muat ulang. Atau coba jaringan lain (mis. data HP).</span>
+    <div><button id="mUlang">Muat ulang</button><button id="mTutup" class="tipis">Tutup</button></div>
+  </div>
   <div class="viewer" id="viewer" hidden>
     <div class="vbar">
       <button class="vbtn" id="vTutup" title="Kembali ke portal"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
@@ -137,7 +148,13 @@
       pesan.textContent = "Memuat portal…"; spin.hidden = false; ulang.hidden = true;
       app.src = GAS_URL;
     }
-    app.addEventListener("load", () => { if (!app.src || app.src === "about:blank") return; app.classList.add("siap"); setTimeout(() => splash.classList.add("hilang"), 250); });
+    /* Bila portal tidak memberi tanda hidup (mis. diblokir jaringan / izin "Jaringan lokal" Chrome), tampilkan bantuan. */
+    let portalHidup = false, cekT = null;
+    const macet = document.getElementById("macet");
+    document.getElementById("mUlang").onclick = () => { macet.hidden = true; app.classList.remove("siap"); splash.classList.remove("hilang"); app.src = "about:blank"; setTimeout(muat, 60); };
+    document.getElementById("mTutup").onclick = () => { macet.hidden = true; };
+    app.addEventListener("load", () => { if (!app.src || app.src === "about:blank") return; app.classList.add("siap"); setTimeout(() => splash.classList.add("hilang"), 250);
+      clearTimeout(cekT); cekT = setTimeout(() => { if (!portalHidup) macet.hidden = false; }, 10000); });
     ulang.addEventListener("click", muat);
     window.addEventListener("online", () => { if (!app.classList.contains("siap")) muat(); });
     muat();
@@ -155,7 +172,7 @@
       if (vFrame) vFrame.remove();
       vFrame = document.createElement("iframe");
       // Izin kamera, mikrofon, lokasi, dll. diteruskan ke sub-aplikasi (browser tetap menanyakan ke pengguna).
-      vFrame.title = "Sub-aplikasi"; vFrame.allow = "camera *; microphone *; geolocation *; clipboard-write *; fullscreen *; web-share *; display-capture *; autoplay *"; vFrame.allowFullscreen = true;
+      vFrame.title = "Sub-aplikasi"; vFrame.allow = "camera *; microphone *; geolocation *; clipboard-write *; fullscreen *; web-share *; display-capture *; autoplay *; local-network *; loopback-network *; local-network-access *"; vFrame.allowFullscreen = true;
       vFrame.addEventListener("load", () => { vProg.hidden = true; vUlang.classList.remove("putar"); setTimeout(() => vLoad.hidden = true, 200); });
       vLoad.hidden = false;
       vFrame.src = url; vWrap.prepend(vFrame);
@@ -191,7 +208,8 @@
     addEventListener("message", e => {
       const d = e.data;
       if (!d || !d.portal || !ASAL_OK(e.origin)) return;
-      if (d.aksi === "ping" && e.source) e.source.postMessage({ portal: 1, aksi: "pong" }, "*");
+      portalHidup = true; macet.hidden = true;
+      if (d.aksi === "ping" && e.source) e.source.postMessage({ portal: 1, aksi: "pong", alamat: location.origin + location.pathname.replace(/[^/]*$/, "") }, "*");
       // Cadangan "ingat perangkat": token login portal disimpan juga di sini, agar tetap masuk
       // walau browser membersihkan penyimpanan di dalam bingkai. Hanya untuk portal di iframe ini.
       const kunci = "eportal-ingat-" + String(d.kode || "").replace(/[^\w-]/g, "").slice(0, 30);

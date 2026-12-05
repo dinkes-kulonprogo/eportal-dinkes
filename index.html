@@ -110,7 +110,6 @@
       <div class="vhint" id="vHint"><span id="vHintTeks">Halaman kosong atau minta login terus? Ketuk</span> <a id="vHintLuar" target="_blank" rel="noopener">Buka di browser ↗</a><button id="vHintX" aria-label="Tutup">✕</button></div>
     </div>
   </div>
-  <div class="pasang" id="pasang" hidden>Pasang e-Portal di perangkat ini? <button class="ya" id="pYa">Pasang</button><button class="tidak" id="pTidak">Nanti</button></div>
 
   <script src="konfig.js"></script>
   <script>
@@ -225,11 +224,26 @@
     document.getElementById("vHintX").onclick = () => vHint.hidden = true;
     addEventListener("popstate", () => tutupViewer(true)); // tombol Back HP menutup penampil
     addEventListener("keydown", e => { if (e.key === "Escape") tutupViewer(false); if ((e.key === "F5" || (e.ctrlKey && e.key === "r")) && !viewer.hidden) { e.preventDefault(); ulangViewer(); } });
+    // Pasang aplikasi (PWA), v65: tombol "Pasang" ada di dalam portal (Beranda + Akun saya).
+    // Bingkai ini menyimpan prompt pemasangan browser dan memberi tahu portal statusnya.
+    let tunda = null, sudahPasang = false;
+    const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const modeApp = () => ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].some(m => matchMedia("(display-mode: " + m + ")").matches) || navigator.standalone === true;
+    const statusPwa = () => ({ bisa: !!tunda, terpasang: sudahPasang || modeApp(), ios: IOS });
+    const kirimPwa = hasil => { if (portalWin) { try { portalWin.postMessage(Object.assign({ portal: 1, aksi: "pwa", hasil: hasil || "" }, statusPwa()), "*"); } catch (x) {} } };
+    addEventListener("beforeinstallprompt", e => { e.preventDefault(); tunda = e; kirimPwa(); });
+    addEventListener("appinstalled", () => { tunda = null; sudahPasang = true; kirimPwa("terpasang"); });
+    async function pasangPwa() {
+      if (!tunda) { kirimPwa("tidak-bisa"); return; }
+      const t = tunda;
+      try { await t.prompt(); const c = await t.userChoice; tunda = null; if (c && c.outcome === "accepted") sudahPasang = true; kirimPwa(c && c.outcome === "accepted" ? "terpasang" : "batal"); }
+      catch (x) { kirimPwa("tidak-bisa"); }
+    }
     addEventListener("message", e => {
       const d = e.data;
       if (!d || !d.portal || !ASAL_OK(e.origin)) return;
       portalHidup = true; macet.hidden = true;
-      if (d.aksi === "ping" && e.source) e.source.postMessage({ portal: 1, aksi: "pong", alamat: location.origin + location.pathname.replace(/[^/]*$/, "") }, "*");
+      if (d.aksi === "ping" && e.source) e.source.postMessage({ portal: 1, aksi: "pong", alamat: location.origin + location.pathname.replace(/[^/]*$/, ""), pwa: statusPwa() }, "*");
       // Cadangan "ingat perangkat": token login portal disimpan juga di sini, agar tetap masuk
       // walau browser membersihkan penyimpanan di dalam bingkai. Hanya untuk portal di iframe ini.
       const kunci = "eportal-ingat-" + String(d.kode || "").replace(/[^\w-]/g, "").slice(0, 30);
@@ -244,19 +258,11 @@
       }
       if (dariApp && d.aksi === "minta") { let t = null; try { t = localStorage.getItem(kunci); } catch (x) {} e.source.postMessage({ portal: 1, aksi: "token", kode: d.kode, token: t }, e.origin); }
       if (dariApp && e.source) portalWin = e.source;
+      if (dariApp && d.aksi === "pasang") pasangPwa();
       if (d.aksi === "buka" && /^https:\/\//.test(d.url)) bukaViewer(d.url, /^https:\/\//.test(d.asli || "") ? d.asli : d.url, d.judul, typeof d.izin === "string" ? d.izin.slice(0, 60) : "", d.sso);
       if (d.aksi === "muatUlang") { app.classList.remove("siap"); splash.classList.remove("hilang"); app.src = "about:blank"; setTimeout(muat, 60); }
     });
 
-    // Tombol pasang aplikasi (PWA)
-    let tunda;
-    window.addEventListener("beforeinstallprompt", e => {
-      e.preventDefault(); tunda = e;
-      try { if (localStorage.getItem("pasang-nanti")) return; } catch (x) {}
-      setTimeout(() => document.getElementById("pasang").hidden = false, 4000);
-    });
-    document.getElementById("pYa").onclick = async () => { document.getElementById("pasang").hidden = true; if (tunda) { tunda.prompt(); await tunda.userChoice; tunda = null; } };
-    document.getElementById("pTidak").onclick = () => { document.getElementById("pasang").hidden = true; try { localStorage.setItem("pasang-nanti", "1"); } catch (x) {} };
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
   </script>
 </body>

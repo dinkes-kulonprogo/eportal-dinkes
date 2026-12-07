@@ -1,6 +1,6 @@
 {
   "name": "e-Portal Digital Dinas Kesehatan Kulon Progo",
-  "short_name": "e-Portal",
+  "short_name": "Dinkes KP",
   "description": "Portal digital: aplikasi, dokumen, link, jadwal, dan direktori unit dalam satu genggaman",
   "start_url": "./index.html",
   "scope": "./",
